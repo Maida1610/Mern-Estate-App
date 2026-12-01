@@ -5,8 +5,8 @@
   "type": "module",
   "homepage": "./",
   "scripts": {
-    "dev": "nodemon api/index.js",
-    "start": "node api/index.js"
+    "dev": "nodemon index.js",
+    "start": "node index.js"
   },
   "keywords": [],
   "author": "",
@@ -19,8 +19,8 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.4.1",
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.11",
+    "@supabase/supabase-js": "^2.45.0"
   },
   "description": ""
 }

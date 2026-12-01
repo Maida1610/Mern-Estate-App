@@ -1,24 +1,17 @@
-import React from "react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { signInFailure } from "../redux/user/userSlice.js";
-import { signInStart } from "../redux/user/userSlice.js";
-import { signInSuccess } from "../redux/user/userSlice.js";
+import { signInStart, signInSuccess, signInFailure } from "../redux/user/userSlice.js";
 import OAuth from "../components/OAuth.jsx";
+import AuthCard from "../components/AuthCard.jsx";
 
 export const SignIn = () => {
   const [formData, setFormData] = useState({});
   const { loading, error } = useSelector((state) => state.user);
   const navigate = useNavigate();
-  const API = import.meta.env.VITE_API_URL;
   const dispatch = useDispatch();
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.id]: e.target.value,
-    });
-  };
+  const API = import.meta.env.VITE_API_URL;
+  const handleChange = (e) => setFormData({ ...formData, [e.target.id]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,56 +19,30 @@ export const SignIn = () => {
       dispatch(signInStart());
       const res = await fetch(`${API}/api/auth/signin`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(formData),
       });
       const data = await res.json();
-      console.log(data);
-      if (data.success === false) {
-        dispatch(signInFailure(data.message));
-        return;
-      }
+      if (data.success === false) return dispatch(signInFailure(data.message));
       dispatch(signInSuccess(data));
       navigate("/");
-    } catch (error) {
-      dispatch(signInFailure(error.message));
+    } catch (err) {
+      dispatch(signInFailure(err.message));
     }
   };
+
   return (
-    <div className="p-3 max-w-lg mx-auto">
-      <h1 className="text-3xl text-center font-semibold my-7 ">Sign In</h1>
+    <AuthCard title="Welcome back" subtitle="Sign in to post properties and manage your listings.">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <input
-          type="email"
-          placeholder="email"
-          className="border p-3 rounded-lg "
-          id="email"
-          onChange={handleChange}
-        />
-        <input
-          type="password"
-          placeholder="password"
-          className="border p-3 rounded-lg "
-          id="password"
-          onChange={handleChange}
-        />
-        <button
-          disabled={loading}
-          className="bg-slate-700 text-white p-3 rounded-lg uppercase hover:opacity-95 opacity-80 "
-        >
-          {loading ? "Loading..." : "Sign In"}
-        </button>
+        <div><label className="label" htmlFor="email">Email</label><input type="email" id="email" required className="input" onChange={handleChange} /></div>
+        <div><label className="label" htmlFor="password">Password</label><input type="password" id="password" required className="input" onChange={handleChange} /></div>
+        {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        <button disabled={loading} className="btn-primary">{loading ? "Signing in..." : "Sign in"}</button>
+        <div className="flex items-center gap-3 text-xs text-muted"><hr className="flex-1 border-line" />or<hr className="flex-1 border-line" /></div>
         <OAuth />
       </form>
-      <div className="flex gap-2 mt-5">
-        <p>Dont an Account?</p>
-        <Link to={"/sign-up"}>
-          <span className="text-blue-700">Sign Up</span>
-        </Link>
-      </div>
-      {error && <p className="text-red-500 mt-5">{error}</p>}
-    </div>
+      <p className="mt-6 text-center text-sm text-muted">New here? <Link to="/sign-up" className="font-semibold text-brand">Create an account</Link></p>
+    </AuthCard>
   );
 };

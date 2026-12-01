@@ -1,20 +1,15 @@
-import React from "react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import OAuth from "../components/OAuth";
+import AuthCard from "../components/AuthCard.jsx";
 
 export const SignUp = () => {
   const [formData, setFormData] = useState({});
   const [error, setError] = useState(null);
-  const API = import.meta.env.VITE_API_URL;
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.id]: e.target.value,
-    });
-  };
+  const API = import.meta.env.VITE_API_URL;
+  const handleChange = (e) => setFormData({ ...formData, [e.target.id]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,68 +17,32 @@ export const SignUp = () => {
       setLoading(true);
       const res = await fetch(`${API}/api/auth/signup`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
       const data = await res.json();
-      console.log(data);
-      if (data.success === false) {
-        setLoading(false);
-        setError(data.message);
-
-        return;
-      }
       setLoading(false);
+      if (data.success === false) return setError(data.message);
       setError(null);
       navigate("/sign-in");
-    } catch (error) {
+    } catch (err) {
       setLoading(false);
-      setError(error.message);
+      setError(err.message);
     }
   };
 
   return (
-    <div className="p-3 max-w-lg mx-auto">
-      <h1 className="text-3xl text-center font-semibold my-7 ">Sign Up</h1>
+    <AuthCard title="Create your account" subtitle="It takes a minute. No fees to list a property.">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <input
-          type="text"
-          placeholder="username"
-          className="border p-3 rounded-lg "
-          id="username"
-          onChange={handleChange}
-        />
-        <input
-          type="email"
-          placeholder="email"
-          className="border p-3 rounded-lg "
-          id="email"
-          onChange={handleChange}
-        />
-        <input
-          type="password"
-          placeholder="password"
-          className="border p-3 rounded-lg "
-          id="password"
-          onChange={handleChange}
-        />
-        <button
-          disabled={loading}
-          className="bg-slate-700 text-white p-3 rounded-lg uppercase hover:opacity-95 opacity-80 "
-        >
-          {loading ? "Loading..." : "Sign Up"}
-        </button>
+        <div><label className="label" htmlFor="username">Username</label><input type="text" id="username" required className="input" onChange={handleChange} /></div>
+        <div><label className="label" htmlFor="email">Email</label><input type="email" id="email" required className="input" onChange={handleChange} /></div>
+        <div><label className="label" htmlFor="password">Password</label><input type="password" id="password" required minLength={6} className="input" onChange={handleChange} /></div>
+        {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+        <button disabled={loading} className="btn-primary">{loading ? "Creating..." : "Create account"}</button>
+        <div className="flex items-center gap-3 text-xs text-muted"><hr className="flex-1 border-line" />or<hr className="flex-1 border-line" /></div>
         <OAuth />
       </form>
-      <div className="flex gap-2 mt-5">
-        <p>Have an Account?</p>
-        <Link to={"/sign-in"}>
-          <span className="text-blue-700">Sign in</span>
-        </Link>
-      </div>
-      {error && <p className="text-red-500 mt-5">{error}</p>}
-    </div>
+      <p className="mt-6 text-center text-sm text-muted">Already have an account? <Link to="/sign-in" className="font-semibold text-brand">Sign in</Link></p>
+    </AuthCard>
   );
 };

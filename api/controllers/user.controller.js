@@ -1,74 +1,45 @@
-import User from "../models/user.model.js";
-import { errorHandler } from "../utills/error.js";
 import bcryptjs from "bcryptjs";
-import Listing from '../models/listing.model.js'; 
- 
-export const test = (req, res) => {
-    res.json({
-        message: "Bye Bye",
-    });
+import { supabase } from "../supabase.js";
+import { errorHandler } from "../utills/error.js";
+import { toUser, toListing } from "../utills/mappers.js";
+
+export const test = (req, res) => res.json({ message: "API is working" });
+
+export const updateUser = async (req, res, next) => {
+  if (req.user.id !== req.params.id) return next(errorHandler(401, "You can only update your Account"));
+  const { username, email, password, avatar } = req.body;
+  const changes = {};
+  if (username) changes.username = username.trim();
+  if (email) changes.email = email.toLowerCase();
+  if (password) changes.password = bcryptjs.hashSync(password, 10);
+  if (avatar) changes.avatar = avatar;
+  const { data, error } = await supabase.from("users").update(changes).eq("id", req.params.id).select().single();
+  if (error) {
+    if (error.code === "23505") return next(errorHandler(409, "Username or email is already taken"));
+    return next(error);
+  }
+  res.status(200).json(toUser(data));
 };
 
-export const updateUser = async (req, res, next ) =>{
-   if(req.user.id !== req.params.id) return next(errorHandler(401,"You can only update your Account"));
-    try {
-        if(req.body.password)
-        {
-            req.body.password = bcryptjs.hashSync(req.body.password,6)
-        }
-        const updateUser = await User.findByIdAndUpdate(req.params.id,{
-            $set:{
-                username: req.body.username,
-                email: req.body.email,
-                password: req.body.password,
-                avatar: req.body.avatar,
-            },
-        }, {new: true})
-
-      const {password, ...rest} = updateUser._doc
-      res.status(200).json(rest);
-    } catch (error) {
-        next(error);
-    }
-}  ;
-
 export const deleteUser = async (req, res, next) => {
-    if(req.user.id !== req.params.id) return next(errorHandler(401,'You can only delete your own Account'))
-        try {
-            await User.findByIdAndDelete(req.params.id) ;
-            res.clearCookie('access_token')
-            res.status(200).json('User has been deleted');
-        } catch (error) {
-            next(error);
-        }
-}; 
+  if (req.user.id !== req.params.id) return next(errorHandler(401, "You can only delete your own Account"));
+  const { error } = await supabase.from("users").delete().eq("id", req.params.id); // listings are removed by ON DELETE CASCADE
+  if (error) return next(error);
+  res.clearCookie("access_token");
+  res.status(200).json("User has been deleted");
+};
 
-export const getUserListings = async (req, res, next) =>{
-
-    if (req.user.id === req.params.id) {
-        try {
-            
-          const listings = await Listing.find({ userRef: req.params.id});
-           res.status(200).json(listings);
-        } catch (error) {
-            next(error);
-        }
-    } else {
-        return next (errorHandler(401, 'You can only view your own Listing'));
-    }
+export const getUserListings = async (req, res, next) => {
+  if (req.user.id !== req.params.id) return next(errorHandler(401, "You can only view your own Listing"));
+  const { data, error } = await supabase
+    .from("listings").select("*").eq("user_ref", req.params.id).order("created_at", { ascending: false });
+  if (error) return next(error);
+  res.status(200).json(data.map(toListing));
 };
 
 export const getUser = async (req, res, next) => {
-  try {
-    
-    const user = await User.findById(req.params.id);
-  
-    if (!user) return next(errorHandler(404, 'User not found!'));
-  
-    const { password: pass, ...rest } = user._doc;
-  
-    res.status(200).json(rest);
-  } catch (error) {
-    next(error);
-  }
+  const { data, error } = await supabase.from("users").select("*").eq("id", req.params.id).maybeSingle();
+  if (error) return next(error);
+  if (!data) return next(errorHandler(404, "User not found!"));
+  res.status(200).json(toUser(data));
 };

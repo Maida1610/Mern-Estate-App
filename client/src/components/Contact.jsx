@@ -1,54 +1,24 @@
-import react from "react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 
 export default function Contact({ listing }) {
   const [landlord, setLandlord] = useState(null);
   const [message, setMessage] = useState("");
-  const onChange = (e) => {
-    setMessage(e.target.value);
-  };
   const API = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
-    const fetchLandlord = async () => {
-      try {
-        const res = await fetch(`${API}/api/user/${listing.userRef}`);
-        const data = await res.json();
-        setLandlord(data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    fetchLandlord();
+    fetch(`${API}/api/user/${listing.userRef}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then(setLandlord)
+      .catch(console.log);
   }, [listing.userRef]);
-  return (
-    <>
-      {landlord && (
-        <div className="flex flex-col gap-2">
-          <p>
-            Contact <span className="font-semibold">{landlord.username}</span>{" "}
-            for{" "}
-            <span className="font-semibold">{listing.name.toLowerCase()}</span>
-          </p>
-          <textarea
-            name="message"
-            id="message"
-            rows="2"
-            value={message}
-            onChange={onChange}
-            placeholder="Enter your message here..."
-            className="w-full border p-3 rounded-lg"
-          ></textarea>
 
-          <Link
-            to={`mailto:${landlord.email}?subject=Regarding ${listing.name}&body=${message}`}
-            className="bg-slate-700 text-white text-center p-3 uppercase rounded-lg hover:opacity-95"
-          >
-            Send Message
-          </Link>
-        </div>
-      )}
-    </>
+  if (!landlord || landlord.success === false) return null;
+  const mail = `mailto:${landlord.email}?subject=${encodeURIComponent("Regarding " + listing.name)}&body=${encodeURIComponent(message)}`;
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm">Message <b>{landlord.username}</b> about <b>{listing.name}</b></p>
+      <textarea rows="3" value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Write your message..." className="input" />
+      <a href={mail} className="btn-primary">Send message by email</a>
+    </div>
   );
 }

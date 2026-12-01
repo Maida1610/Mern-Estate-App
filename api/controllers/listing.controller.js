@@ -1,112 +1,68 @@
-import Listing from "../models/listing.model.js";
-import {errorHandler} from "../utills/error.js" 
+import { supabase } from "../supabase.js";
+import { errorHandler } from "../utills/error.js";
+import { toListing, fromListing, listingError } from "../utills/mappers.js";
+
+const findOwned = async (id, userId, action, next) => {
+  const { data, error } = await supabase.from("listings").select("*").eq("id", id).maybeSingle();
+  if (error) { next(error); return null; }
+  if (!data) { next(errorHandler(404, "Listing not Found")); return null; }
+  if (data.user_ref !== userId) { next(errorHandler(401, `You can only ${action} your own Listing`)); return null; }
+  return data;
+};
 
 export const createListing = async (req, res, next) => {
-    try {
-        const listing = await Listing.create(req.body);
-        return res.status(201).json(listing);
-    } catch (error) {
-        next(error);
-    }
-
+  const problem = listingError(req.body);
+  if (problem) return next(errorHandler(400, problem));
+  const { data, error } = await supabase
+    .from("listings")
+    .insert({ ...fromListing(req.body), user_ref: req.user.id }) // owner always comes from the login token
+    .select().single();
+  if (error) return next(error);
+  res.status(201).json(toListing(data));
 };
 
 export const deleteListing = async (req, res, next) => {
-     const listing = await Listing.findById(req.params.id);
-
-     if (!listing) {
-        return next(errorHandler(404, 'Listing not Found'));
-     }
-     if (req.user.id != listing.userRef) {
-        return next(errorHandler(401, 'You can only delete your own Listing'));
-     }
-     try {
-         await Listing.findByIdAndDelete(req.params.id);
-         res.status(200).json('Listing has been Deleted');
-     } catch (error) {
-        next(error);
-     }
+  if (!(await findOwned(req.params.id, req.user.id, "delete", next))) return;
+  const { error } = await supabase.from("listings").delete().eq("id", req.params.id);
+  if (error) return next(error);
+  res.status(200).json("Listing has been Deleted");
 };
 
 export const updateListing = async (req, res, next) => {
-    const listing = await Listing.findById(req.params.id);
-    if (!listing) {
-        return next(errorHandler(404, 'Listing not Found'));
-     }
-     if (req.user.id != listing.userRef) {
-        return next(errorHandler(401, 'You can only Update your own Listing'));
-     }
-     try {
-        const updatedListing = await Listing.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            {new :true}
-        );
-         res.status(200).json(' Updated Listing ');
-     } catch (error) {
-        next(error);
-     }
+  if (!(await findOwned(req.params.id, req.user.id, "update", next))) return;
+  const problem = listingError(req.body);
+  if (problem) return next(errorHandler(400, problem));
+  const { data, error } = await supabase
+    .from("listings").update(fromListing(req.body)).eq("id", req.params.id).select().single();
+  if (error) return next(error);
+  res.status(200).json(toListing(data));
 };
 
-export const getListing = async (req, res , next) => {
-    try {
-        const listing = await Listing.findById(req.params.id);
-         if (!listing) {
-        return next(errorHandler(404, 'Listing not Found'));
-     }
-        res.status(200).json(listing);   
-    } catch (error) {
-        next(error);
-    }
+export const getListing = async (req, res, next) => {
+  const { data, error } = await supabase.from("listings").select("*").eq("id", req.params.id).maybeSingle();
+  if (error) return next(error);
+  if (!data) return next(errorHandler(404, "Listing not Found"));
+  res.status(200).json(toListing(data));
 };
+
+const SORTS = { createdAt: "created_at", created_at: "created_at", regularPrice: "regular_price", regular_price: "regular_price" };
 
 export const getListings = async (req, res, next) => {
-  try {
-    const limit = parseInt(req.query.limit) || 9;
-    const startIndex = parseInt(req.query.startIndex) || 0;
-    let offer = req.query.offer;
+  const limit = Math.min(parseInt(req.query.limit) || 9, 50);
+  const start = parseInt(req.query.startIndex) || 0;
+  const { offer, furnished, parking, type } = req.query;
+  const term = String(req.query.searchTerm || "").replace(/[%_,()]/g, " ").trim();
 
-    if (offer === undefined || offer === 'false') {
-      offer = { $in: [false, true] };
-    }
+  let q = supabase.from("listings").select("*");
+  if (term) q = q.ilike("name", `%${term}%`);
+  if (offer === "true") q = q.eq("offer", true);
+  if (furnished === "true") q = q.eq("furnished", true);
+  if (parking === "true") q = q.eq("parking", true);
+  if (type === "sale" || type === "rent") q = q.eq("type", type);
+  q = q.order(SORTS[req.query.sort] || "created_at", { ascending: req.query.order === "asc" })
+       .range(start, start + limit - 1);
 
-    let furnished = req.query.furnished;
-
-    if (furnished === undefined || furnished === 'false') {
-      furnished = { $in: [false, true] };
-    }
-
-    let parking = req.query.parking;
-
-    if (parking === undefined || parking === 'false') {
-      parking = { $in: [false, true] };
-    }
-
-    let type = req.query.type;
-
-    if (type === undefined || type === 'all') {
-      type = { $in: ['sale', 'rent'] };
-    }
-
-    const searchTerm = req.query.searchTerm || '';
-
-    const sort = req.query.sort || 'createdAt';
-
-    const order = req.query.order || 'desc';
-
-    const listings = await Listing.find({
-      name: { $regex: searchTerm, $options: 'i' },
-      offer,
-      furnished,
-      parking,
-      type,
-    })
-      .sort({ [sort]: order })
-      .limit(limit)
-      .skip(startIndex);
-
-    return res.status(200).json(listings);
-  } catch (error) {
-    next(error);
-  }
+  const { data, error } = await q;
+  if (error) return next(error);
+  res.status(200).json(data.map(toListing));
 };

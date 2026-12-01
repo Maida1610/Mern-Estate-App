@@ -1,266 +1,80 @@
-import React from "react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ListingItem from "../components/ListingItem";
 
+const initial = { searchTerm: "", type: "all", parking: false, furnished: false, offer: false, sort: "createdAt", order: "desc" };
+
 export const Search = () => {
   const navigate = useNavigate();
   const API = import.meta.env.VITE_API_URL;
-  const [sidebardata, setSidebardata] = useState({
-    searchTerm: "",
-    type: "all",
-    parking: false,
-    furnished: false,
-    offer: false,
-    sort: "created_at",
-    order: "desc",
-  });
-
+  const [form, setForm] = useState(initial);
   const [loading, setLoading] = useState(false);
   const [listings, setListings] = useState([]);
   const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
-    const urlParams = new URLSearchParams(location.search);
-    const searchTermFromUrl = urlParams.get("searchTerm");
-    const typeFromUrl = urlParams.get("type");
-    const parkingFromUrl = urlParams.get("parking");
-    const furnishedFromUrl = urlParams.get("furnished");
-    const offerFromUrl = urlParams.get("offer");
-    const sortFromUrl = urlParams.get("sort");
-    const orderFromUrl = urlParams.get("order");
-
-    if (
-      searchTermFromUrl ||
-      typeFromUrl ||
-      parkingFromUrl ||
-      furnishedFromUrl ||
-      offerFromUrl ||
-      sortFromUrl ||
-      orderFromUrl
-    ) {
-      setSidebardata({
-        searchTerm: searchTermFromUrl || "",
-        type: typeFromUrl || "all",
-        parking: parkingFromUrl === "true" ? true : false,
-        furnished: furnishedFromUrl === "true" ? true : false,
-        offer: offerFromUrl === "true" ? true : false,
-        sort: sortFromUrl || "created_at",
-        order: orderFromUrl || "desc",
-      });
-    }
-
-    const fetchListings = async () => {
+    const p = new URLSearchParams(location.search);
+    setForm({
+      searchTerm: p.get("searchTerm") || "",
+      type: p.get("type") || "all",
+      parking: p.get("parking") === "true",
+      furnished: p.get("furnished") === "true",
+      offer: p.get("offer") === "true",
+      sort: p.get("sort") || "createdAt",
+      order: p.get("order") || "desc",
+    });
+    (async () => {
       setLoading(true);
-      setShowMore(false);
-      const searchQuery = urlParams.toString();
-      const res = await fetch(`${API}/api/listing/get?${searchQuery}`);
+      const res = await fetch(`${API}/api/listing/get?${p.toString()}`);
       const data = await res.json();
-      if (data.length > 8) {
-        setShowMore(true);
-      } else {
-        setShowMore(false);
-      }
-      setListings(data);
+      const rows = Array.isArray(data) ? data : [];
+      setShowMore(rows.length > 8);
+      setListings(rows);
       setLoading(false);
-    };
-
-    fetchListings();
+    })();
   }, [location.search]);
 
-  const handleChange = (e) => {
-    if (
-      e.target.id === "all" ||
-      e.target.id === "rent" ||
-      e.target.id === "sale"
-    ) {
-      setSidebardata({ ...sidebardata, type: e.target.id });
-    }
-
-    if (e.target.id === "searchTerm") {
-      setSidebardata({ ...sidebardata, searchTerm: e.target.value });
-    }
-
-    if (
-      e.target.id === "parking" ||
-      e.target.id === "furnished" ||
-      e.target.id === "offer"
-    ) {
-      setSidebardata({
-        ...sidebardata,
-        [e.target.id]:
-          e.target.checked || e.target.checked === "true" ? true : false,
-      });
-    }
-
-    if (e.target.id === "sort_order") {
-      const sort = e.target.value.split("_")[0] || "created_at";
-
-      const order = e.target.value.split("_")[1] || "desc";
-
-      setSidebardata({ ...sidebardata, sort, order });
-    }
-  };
-
-  const handleSubmit = (e) => {
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const submit = (e) => {
     e.preventDefault();
-    const urlParams = new URLSearchParams();
-    urlParams.set("searchTerm", sidebardata.searchTerm);
-    urlParams.set("type", sidebardata.type);
-    urlParams.set("parking", sidebardata.parking);
-    urlParams.set("furnished", sidebardata.furnished);
-    urlParams.set("offer", sidebardata.offer);
-    urlParams.set("sort", sidebardata.sort);
-    urlParams.set("order", sidebardata.order);
-    const searchQuery = urlParams.toString();
-    navigate(`/search?${searchQuery}`);
+    navigate(`/search?${new URLSearchParams(form).toString()}`);
   };
-
-  const onShowMoreClick = async () => {
-    const numberOfListings = listings.length;
-    const startIndex = numberOfListings;
-    const urlParams = new URLSearchParams(location.search);
-    urlParams.set("startIndex", startIndex);
-    const searchQuery = urlParams.toString();
-    const res = await fetch(`${API}/api/listing/get?${searchQuery}`);
-    const data = await res.json();
-    if (data.length < 9) {
-      setShowMore(false);
-    }
+  const more = async () => {
+    const p = new URLSearchParams(location.search);
+    p.set("startIndex", listings.length);
+    const data = await (await fetch(`${API}/api/listing/get?${p.toString()}`)).json();
+    if (data.length < 9) setShowMore(false);
     setListings([...listings, ...data]);
   };
+
+  const check = (id, label) => (
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form[id]} onChange={(e) => set({ [id]: e.target.checked })} /> {label}</label>
+  );
+
   return (
-    <div className="flex flex-col md:flex-row">
-      <div className="p-7  border-b-2 md:border-r-2 md:min-h-screen">
-        <form onSubmit={handleSubmit} className="flex flex-col gap-8">
-          <div className="flex items-center gap-2">
-            <label className="whitespace-nowrap font-semibold">
-              Search Term:
-            </label>
-            <input
-              type="text"
-              id="searchTerm"
-              placeholder="Search..."
-              className="border rounded-lg p-3 w-full"
-              value={sidebardata.searchTerm}
-              onChange={handleChange}
-            />
-          </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <label className="font-semibold">Type:</label>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="all"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.type === "all"}
-              />
-              <span>Rent & Sale</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="rent"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.type === "rent"}
-              />
-              <span>Rent</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="sale"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.type === "sale"}
-              />
-              <span>Sale</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="offer"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.offer}
-              />
-              <span>Offer</span>
-            </div>
-          </div>
-          <div className="flex gap-2 flex-wrap items-center">
-            <label className="font-semibold">Amenities:</label>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="parking"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.parking}
-              />
-              <span>Parking</span>
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="checkbox"
-                id="furnished"
-                className="w-5"
-                onChange={handleChange}
-                checked={sidebardata.furnished}
-              />
-              <span>Furnished</span>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <label className="font-semibold">Sort:</label>
-            <select
-              onChange={handleChange}
-              defaultValue={"created_at_desc"}
-              id="sort_order"
-              className="border rounded-lg p-3"
-            >
-              <option value="regularPrice_desc">Price high to low</option>
-              <option value="regularPrice_asc">Price low to hight</option>
-              <option value="createdAt_desc">Latest</option>
-              <option value="createdAt_asc">Oldest</option>
-            </select>
-          </div>
-          <button className="bg-slate-700 text-white p-3 rounded-lg uppercase hover:opacity-95">
-            Search
-          </button>
-        </form>
-      </div>
-      <div className="flex-1">
-        <h1 className="text-3xl font-semibold border-b p-3 text-slate-700 mt-5">
-          Listing results:
-        </h1>
-        <div className="p-7 flex flex-wrap gap-4">
-          {!loading && listings.length === 0 && (
-            <p className="text-xl text-slate-700">No listing found!</p>
-          )}
-          {loading && (
-            <p className="text-xl text-slate-700 text-center w-full">
-              Loading...
-            </p>
-          )}
-
-          {!loading &&
-            listings &&
-            listings.map((listing) => (
-              <ListingItem key={listing._id} listing={listing} />
-            ))}
-
-          {showMore && (
-            <button
-              onClick={onShowMoreClick}
-              className="text-green-700 hover:underline p-7 text-center w-full"
-            >
-              Show more
-            </button>
-          )}
+    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-[270px_1fr]">
+      <form onSubmit={submit} className="card h-fit space-y-5 p-5">
+        <h1 className="font-bold">Filters</h1>
+        <div><label className="label" htmlFor="searchTerm">Keyword</label><input id="searchTerm" className="input" placeholder="Name of the property" value={form.searchTerm} onChange={(e) => set({ searchTerm: e.target.value })} /></div>
+        <div><label className="label" htmlFor="type">Rent or sale</label>
+          <select id="type" className="input" value={form.type} onChange={(e) => set({ type: e.target.value })}>
+            <option value="all">Rent and sale</option><option value="rent">Rent</option><option value="sale">Sale</option></select></div>
+        <div className="space-y-2"><p className="label">Extras</p>{check("offer", "Offers only")}{check("parking", "Parking")}{check("furnished", "Furnished")}</div>
+        <div><label className="label" htmlFor="sort">Sort by</label>
+          <select id="sort" className="input" value={`${form.sort}_${form.order}`} onChange={(e) => { const [sort, order] = e.target.value.split("_"); set({ sort, order }); }}>
+            <option value="createdAt_desc">Latest</option><option value="createdAt_asc">Oldest</option>
+            <option value="regularPrice_asc">Price: low to high</option><option value="regularPrice_desc">Price: high to low</option></select></div>
+        <button className="btn-primary w-full">Apply filters</button>
+        <button type="button" className="btn-ghost w-full" onClick={() => navigate("/search")}>Clear</button>
+      </form>
+      <section>
+        <h2 className="mb-4 text-xl font-bold">{loading ? "Searching..." : `${listings.length}${showMore ? "+" : ""} properties found`}</h2>
+        {!loading && listings.length === 0 && <p className="card p-8 text-center text-muted">No listing found. Try different filters.</p>}
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {!loading && listings.map((l) => <ListingItem key={l._id} listing={l} />)}
         </div>
-      </div>
+        {showMore && <button onClick={more} className="btn-ghost mx-auto mt-8 flex">Show more</button>}
+      </section>
     </div>
   );
 };

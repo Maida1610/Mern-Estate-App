@@ -1,53 +1,37 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import { MdLocationOn } from "react-icons/md";
+import { pkr, shownPrice, FALLBACK_IMG } from "../utils/format";
 
 export default function ListingItem({ listing }) {
   return (
-    <div className="bg-white shadow-md hover:shadow-lg transition-shadow overflow-hidden rounded-lg w-full sm:w-[330px]">
-      <Link to={`/listing/${listing._id}`}>
+    <Link to={`/listing/${listing._id}`} className="card group block overflow-hidden transition hover:shadow-lg">
+      <div className="relative aspect-[4/3] overflow-hidden bg-brand-soft">
         <img
-          src={
-            listing.imageUrls[0] ||
-            "https://53.fs1.hubspotusercontent-na1.net/hub/53/hubfs/Sales_Blog/real-estate-business-compressor.jpg?width=595&height=400&name=real-estate-business-compressor.jpg"
-          }
-          alt="listing cover"
-          className="h-[320px] sm:h-[220px] w-full object-cover hover:scale-105 transition-scale duration-300"
+          src={listing.imageUrls?.[0] || FALLBACK_IMG}
+          alt={listing.name}
+          loading="lazy"
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
-        <div className="p-3 flex flex-col gap-2 w-full">
-          <p className="truncate text-lg font-semibold text-slate-700">
-            {listing.name}
-          </p>
-          <div className="flex items-center gap-1">
-            <MdLocationOn className="h-4 w-4 text-green-700" />
-            <p className="text-sm text-gray-600 truncate w-full">
-              {listing.address}
-            </p>
-          </div>
-          <p className="text-sm text-gray-600 line-clamp-2">
-            {listing.description}
-          </p>
-          <p className="text-slate-500 mt-2 font-semibold ">
-            $
-            {listing.offer
-              ? listing.discountPrice.toLocaleString("en-US")
-              : listing.regularPrice.toLocaleString("en-US")}
-            {listing.type === "rent" && " / month"}
-          </p>
-          <div className="text-slate-700 flex gap-4">
-            <div className="font-bold text-xs">
-              {listing.bedrooms > 1
-                ? `${listing.bedrooms} beds `
-                : `${listing.bedrooms} bed `}
-            </div>
-            <div className="font-bold text-xs">
-              {listing.bathrooms > 1
-                ? `${listing.bathrooms} baths `
-                : `${listing.bathrooms} bath `}
-            </div>
-          </div>
-        </div>
-      </Link>
-    </div>
+        <span className="absolute left-3 top-3 rounded bg-white px-2 py-0.5 text-xs font-semibold">
+          {listing.type === "rent" ? "For rent" : "For sale"}
+        </span>
+        {listing.offer && <span className="absolute right-3 top-3 rounded bg-accent px-2 py-0.5 text-xs font-bold">Offer</span>}
+      </div>
+      <div className="p-4">
+        <p className="text-lg font-bold">
+          {pkr(shownPrice(listing))}
+          {listing.type === "rent" && <span className="text-xs font-normal text-muted"> / month</span>}
+          {listing.offer && <span className="ml-2 text-xs font-normal text-muted line-through">{pkr(listing.regularPrice)}</span>}
+        </p>
+        <p className="mt-0.5 truncate font-medium">{listing.name}</p>
+        <p className="mt-1 flex items-center gap-1 text-sm text-muted">
+          <MdLocationOn className="shrink-0 text-brand" /><span className="truncate">{listing.address}</span>
+        </p>
+        <p className="mt-3 flex gap-4 border-t border-line pt-3 text-xs font-semibold text-muted">
+          <span>{listing.bedrooms} {listing.bedrooms > 1 ? "beds" : "bed"}</span>
+          <span>{listing.bathrooms} {listing.bathrooms > 1 ? "baths" : "bath"}</span>
+        </p>
+      </div>
+    </Link>
   );
 }

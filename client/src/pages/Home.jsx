@@ -1,156 +1,83 @@
-import React from "react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
-import SwiperCore from "swiper";
 import "swiper/css/bundle";
 import ListingItem from "../components/ListingItem";
 
+function Section({ title, sub, to, items }) {
+  if (!items.length) return null;
+  return (
+    <section className="mt-12">
+      <div className="mb-5 flex items-end justify-between">
+        <div><h2 className="text-2xl font-bold">{title}</h2><p className="text-sm text-muted">{sub}</p></div>
+        <Link to={to} className="text-sm font-semibold text-brand hover:underline">Show more</Link>
+      </div>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {items.map((l) => <ListingItem key={l._id} listing={l} />)}
+      </div>
+    </section>
+  );
+}
+
 export const Home = () => {
-  const [offerListings, setOfferListings] = useState([]);
-  const [saleListings, setSaleListings] = useState([]);
-  const [rentListings, setRentListings] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [rent, setRent] = useState([]);
+  const [sale, setSale] = useState([]);
+  const [term, setTerm] = useState("");
+  const [type, setType] = useState("all");
+  const navigate = useNavigate();
   const API = import.meta.env.VITE_API_URL;
 
-  SwiperCore.use([Navigation]);
-  console.log(offerListings);
   useEffect(() => {
-    const fetchOfferListings = async () => {
-      try {
-        const res = await fetch(`${API}/api/listing/get?offer=true&limit=4`);
-        const data = await res.json();
-        setOfferListings(data);
-        fetchRentListings();
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    const fetchRentListings = async () => {
-      try {
-        const res = await fetch(`${API}/api/listing/get?type=rent&limit=4`);
-        const data = await res.json();
-        setRentListings(data);
-        fetchSaleListings();
-      } catch (error) {
-        console.log(error);
-      }
-    };
-
-    const fetchSaleListings = async () => {
-      try {
-        const res = await fetch(`${API}/api/listing/get?type=sale&limit=4`);
-        const data = await res.json();
-        setSaleListings(data);
-      } catch (error) {
-        console.log(error);
-      }
-    };
-    fetchOfferListings();
+    const get = (q) => fetch(`${API}/api/listing/get?${q}&limit=4`).then((r) => r.json()).then((d) => (Array.isArray(d) ? d : []));
+    Promise.all([get("offer=true"), get("type=rent"), get("type=sale")])
+      .then(([o, r, s]) => { setOffers(o); setRent(r); setSale(s); })
+      .catch(console.log);
   }, []);
+
+  const search = (e) => {
+    e.preventDefault();
+    navigate(`/search?searchTerm=${encodeURIComponent(term)}&type=${type}`);
+  };
+
   return (
     <div>
-      {/* top */}
-      <div className="flex flex-col gap-6 p-28 px-3 max-w-6xl mx-auto">
-        <h1 className="text-slate-700 font-bold text-3xl lg:text-6xl">
-          Find your next <span className="text-slate-500">perfect</span>
-          <br />
-          place with ease
-        </h1>
-        <div className="text-gray-400 text-xs sm:text-sm">
-          Sahand Estate is the best place to find your next perfect place to
-          live.
-          <br />
-          We have a wide range of properties for you to choose from.
+      <section className="bg-brand text-white">
+        <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+          <h1 className="max-w-2xl text-4xl font-extrabold leading-tight md:text-5xl">Find a home in Lahore that fits your budget</h1>
+          <p className="mt-4 max-w-xl text-white/85">Search homes, apartments and plots for rent or sale, and contact the owner directly.</p>
+          <form onSubmit={search} className="mt-8 grid max-w-3xl gap-2 rounded-xl bg-white p-2 text-ink sm:grid-cols-[1fr_160px_auto]">
+            <input className="input border-0" placeholder="Search by name" aria-label="Search" value={term} onChange={(e) => setTerm(e.target.value)} />
+            <select className="input border-0" aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="all">Rent or sale</option><option value="rent">Rent</option><option value="sale">Sale</option>
+            </select>
+            <button className="btn-accent px-8">Search</button>
+          </form>
         </div>
-        <Link
-          to={"/search"}
-          className="text-xs sm:text-sm text-blue-800 font-bold hover:underline"
-        >
-          Let's get started...
-        </Link>
-      </div>
+      </section>
 
-      {/* swiper */}
-      <Swiper navigation>
-        {offerListings &&
-          offerListings.length > 0 &&
-          offerListings.map((listing) => (
-            <SwiperSlide>
-              <div
-                style={{
-                  background: `url(${listing.imageUrls[0]}) center no-repeat`,
-                  backgroundSize: "cover",
-                }}
-                className="h-[500px]"
-                key={listing._id}
-              ></div>
-            </SwiperSlide>
-          ))}
-      </Swiper>
-
-      {/* listing results for offer, sale and rent */}
-
-      <div className="max-w-6xl mx-auto p-3 flex flex-col gap-8 my-10">
-        {offerListings && offerListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent offers
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?offer=true"}
-              >
-                Show more offers
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {offerListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
+      <div className="mx-auto max-w-6xl px-4">
+        {offers.length > 0 && (
+          <Swiper modules={[Navigation]} navigation className="mt-10 overflow-hidden rounded-xl">
+            {offers.map((l) => (
+              <SwiperSlide key={l._id}>
+                <Link to={`/listing/${l._id}`} className="relative block h-[320px] md:h-[420px]">
+                  <img src={l.imageUrls?.[0]} alt={l.name} className="h-full w-full object-cover" />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-6 text-white">
+                    <span className="rounded bg-accent px-2 py-0.5 text-xs font-bold text-ink">Offer</span>
+                    <p className="mt-2 text-xl font-bold">{l.name}</p>
+                  </div>
+                </Link>
+              </SwiperSlide>
+            ))}
+          </Swiper>
         )}
-        {rentListings && rentListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent places for rent
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?type=rent"}
-              >
-                Show more places for rent
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {rentListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
-        )}
-        {saleListings && saleListings.length > 0 && (
-          <div className="">
-            <div className="my-3">
-              <h2 className="text-2xl font-semibold text-slate-600">
-                Recent places for sale
-              </h2>
-              <Link
-                className="text-sm text-blue-800 hover:underline"
-                to={"/search?type=sale"}
-              >
-                Show more places for sale
-              </Link>
-            </div>
-            <div className="flex flex-wrap gap-4">
-              {saleListings.map((listing) => (
-                <ListingItem listing={listing} key={listing._id} />
-              ))}
-            </div>
-          </div>
+        <Section title="Recent offers" sub="Listings with a special price" to="/search?offer=true" items={offers} />
+        <Section title="Homes for rent" sub="Newest rentals" to="/search?type=rent" items={rent} />
+        <Section title="Homes for sale" sub="Newest properties on sale" to="/search?type=sale" items={sale} />
+        {!offers.length && !rent.length && !sale.length && (
+          <p className="card mt-12 p-8 text-center text-muted">No listings yet. <Link to="/create-listing" className="font-semibold text-brand">Post the first property</Link>.</p>
         )}
       </div>
     </div>

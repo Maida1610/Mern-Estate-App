@@ -1,72 +1,75 @@
-import User from '../models/user.model.js';
-import bcryptjs, { truncates } from 'bcryptjs';
-import { errorHandler } from '../utills/error.js';
-import jwt from 'jsonwebtoken';
+import bcryptjs from "bcryptjs";
+import jwt from "jsonwebtoken";
+import { supabase } from "../supabase.js";
+import { errorHandler } from "../utills/error.js";
+import { toUser } from "../utills/mappers.js";
+
+const isProd = process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+const cookieOptions = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: isProd ? "none" : "lax", // "none" lets a client on another domain send the cookie
+};
+
+const sendUser = (res, user, status = 200) => {
+  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "7d" });
+  res
+    .cookie("access_token", token, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 })
+    .status(status)
+    .json(toUser(user));
+};
+
+const findByEmail = (email) =>
+  supabase.from("users").select("*").eq("email", String(email).toLowerCase()).maybeSingle();
 
 export const signup = async (req, res, next) => {
-     const { username, email, password } = req.body;
-     const hashedPassword = bcryptjs.hashSync(password, 10);
-     const newUser =  new User ({ username, email, password: hashedPassword });
-     try {
-       await newUser.save();
-       res.status(201).json("User created Successfully");
-     } catch (error) {
-         next(error);
-     }
-    
+  const { username, email, password } = req.body;
+  if (!username || !email || !password) return next(errorHandler(400, "All fields are required"));
+  const { error } = await supabase.from("users").insert({
+    username: username.trim(),
+    email: email.toLowerCase(),
+    password: bcryptjs.hashSync(password, 10),
+  });
+  if (error) {
+    if (error.code === "23505") return next(errorHandler(409, "Username or email is already taken"));
+    return next(error);
+  }
+  res.status(201).json("User created Successfully");
 };
 
 export const signin = async (req, res, next) => {
-   const { email, password} = req.body;
-   try {
-     const validUser = await User.findOne({email });
-       if (!validUser) return next (errorHandler(404, 'User not Found'));
-     const validPassword = bcryptjs.compareSync(password, validUser.password);
-       if (!validPassword) return next (errorHandler(401, 'Wrong Credentials'));
-     const token = jwt.sign( { id: validUser._id}, process.env.JWT_SECRET );
-     const  { password: pass, ...rest} = validUser._doc;
-
-     res.cookie('access_token', token, {httpOnly: true}).status(200).json(rest);
-   } catch (error) {
-     next(error);
-   }
-};  
-
-export const google = async (req, res, next) => {
-    try {
-      const user = await User.findOne({email: req.body.email})
-      if (user) {
-        const token = jwt.sign({id: user._id}, process.env.JWT_SECRET);
-        const { password: pass, ...rest} = user._doc;
-
-        res.cookie( 'access_token', token, {httpOnly: true})
-        .status(200)
-        .json(rest);
-
-      } else {
-        const generatedPassword = Math.random().toString(36).slice(-8)+ Math.random().toString(36).slice(-8);
-        const hashedPassword = bcryptjs.hashSync (generatedPassword, 10);
-        const newUser = new User({
-         username: req.body.name.split(" ").join("").toLowerCase()+ Math.random().toString(36).slice(-3) , 
-         email: req.body.email, 
-         password: hashedPassword,
-         avatar: req.body.photo 
-        });
-        await newUser.save();
-        const token = jwt.sign({id: newUser._id}, process.env.JWT_SECRET );
-        const { password: pass, ...rest } = newUser._doc;
-        res.cookie('access_token', token, {httpOnly: true}).status(200).json(rest);
-      }
-    } catch (error) {
-         next(error);
-    }
+  const { email, password } = req.body;
+  if (!email || !password) return next(errorHandler(400, "Email and password are required"));
+  const { data: user, error } = await findByEmail(email);
+  if (error) return next(error);
+  if (!user) return next(errorHandler(404, "User not Found"));
+  if (!bcryptjs.compareSync(password, user.password)) return next(errorHandler(401, "Wrong Credentials"));
+  sendUser(res, user);
 };
 
-export const signOut = async (req, res, next) => {
-   try {
-    res.clearCookie('access_token');
-    res.status(200).json('User has been logged Out');
-   } catch (error) {
-       next(error);
-   }
-}
+export const google = async (req, res, next) => {
+  const { name, email, photo } = req.body;
+  if (!email) return next(errorHandler(400, "Email is required"));
+  const { data: existing, error } = await findByEmail(email);
+  if (error) return next(error);
+  if (existing) return sendUser(res, existing);
+
+  const generatedPassword = Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8);
+  const { data: created, error: createError } = await supabase
+    .from("users")
+    .insert({
+      username: (name || "user").split(" ").join("").toLowerCase() + Math.random().toString(36).slice(-3),
+      email: email.toLowerCase(),
+      password: bcryptjs.hashSync(generatedPassword, 10),
+      ...(photo ? { avatar: photo } : {}),
+    })
+    .select()
+    .single();
+  if (createError) return next(createError);
+  sendUser(res, created);
+};
+
+export const signOut = async (req, res) => {
+  res.clearCookie("access_token", cookieOptions);
+  res.status(200).json("User has been logged Out");
+};

@@ -1,20 +1,13 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react-swc'
-import tailwindcss from '@tailwindcss/vite';
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react-swc";
+import tailwindcss from "@tailwindcss/vite";
 
-// https://vite.dev/config/
 export default defineConfig({
-  base:'/',
+  base: "/",
   server: {
-  proxy: {
-     '/api': {
-      target:'https://mern-estate-app-jv7n.vercel.app',
-      secure: false,
+    proxy: {
+      "/api": { target: "http://localhost:3000", secure: false },
     },
   },
-},
-  plugins: [
-    react(),
-    tailwindcss(),
-  ],
-})
+  plugins: [react(), tailwindcss()],
+});
