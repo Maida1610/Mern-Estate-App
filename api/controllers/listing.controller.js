@@ -38,6 +38,15 @@ export const updateListing = async (req, res, next) => {
   res.status(200).json(toListing(data));
 };
 
+export const setListingStatus = async (req, res, next) => {
+  if (!(await findOwned(req.params.id, req.user.id, "update", next))) return;
+  const status = req.body.status;
+  if (!["available", "sold"].includes(status)) return next(errorHandler(400, "Status must be available or sold"));
+  const { data, error } = await supabase.from("listings").update({ status }).eq("id", req.params.id).select().single();
+  if (error) return next(error);
+  res.status(200).json(toListing(data));
+};
+
 export const getListing = async (req, res, next) => {
   const { data, error } = await supabase.from("listings").select("*").eq("id", req.params.id).maybeSingle();
   if (error) return next(error);

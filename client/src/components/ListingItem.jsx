@@ -10,10 +10,10 @@ export default function ListingItem({ listing }) {
           src={listing.imageUrls?.[0] || FALLBACK_IMG}
           alt={listing.name}
           loading="lazy"
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+          className={`h-full w-full object-cover transition duration-300 group-hover:scale-105 ${listing.status === "sold" ? "opacity-60 grayscale" : ""}`}
         />
         <span className="absolute left-3 top-3 rounded bg-white px-2 py-0.5 text-xs font-semibold">
-          {listing.type === "rent" ? "For rent" : "For sale"}
+          {listing.status === "sold" ? (listing.type === "rent" ? "Rented" : "Sold") : listing.type === "rent" ? "For rent" : "For sale"}
         </span>
         {listing.offer && <span className="absolute right-3 top-3 rounded bg-accent px-2 py-0.5 text-xs font-bold">Offer</span>}
       </div>

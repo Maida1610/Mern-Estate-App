@@ -20,6 +20,7 @@ export const toListing = (l) => ({
   parking: l.parking,
   type: l.type,
   offer: l.offer,
+  status: l.status || "available",
   imageUrls: l.image_urls || [],
   userRef: l.user_ref,
   createdAt: l.created_at,
@@ -48,3 +49,14 @@ export const listingError = (b) => {
   if (Number(b.discountPrice) > Number(b.regularPrice)) return "Discount price must be lower than regular price";
   return null;
 };
+
+export const toBooking = (b) => ({
+  _id: b.id,
+  listingId: b.listing_id,
+  userId: b.user_id,
+  message: b.message,
+  status: b.status,
+  createdAt: b.created_at,
+  listing: b.listings ? (b.listings.regular_price !== undefined ? toListing(b.listings) : { _id: b.listings.id, name: b.listings.name }) : undefined,
+  user: b.users ? { username: b.users.username, email: b.users.email, avatar: b.users.avatar } : undefined,
+});

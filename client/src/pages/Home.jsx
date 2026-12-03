@@ -24,16 +24,20 @@ export const Home = () => {
   const [offers, setOffers] = useState([]);
   const [rent, setRent] = useState([]);
   const [sale, setSale] = useState([]);
+  const [failed, setFailed] = useState(false);
   const [term, setTerm] = useState("");
   const [type, setType] = useState("all");
   const navigate = useNavigate();
   const API = import.meta.env.VITE_API_URL;
 
   useEffect(() => {
-    const get = (q) => fetch(`${API}/api/listing/get?${q}&limit=4`).then((r) => r.json()).then((d) => (Array.isArray(d) ? d : []));
+    const get = (q) => fetch(`${API}/api/listing/get?${q}&limit=4`).then((r) => r.json()).then((d) => (Array.isArray(d) ? d : null));
     Promise.all([get("offer=true"), get("type=rent"), get("type=sale")])
-      .then(([o, r, s]) => { setOffers(o); setRent(r); setSale(s); })
-      .catch(console.log);
+      .then(([o, r, s]) => {
+        setFailed(!o || !r || !s); // null means the API answered with an error
+        setOffers(o || []); setRent(r || []); setSale(s || []);
+      })
+      .catch(() => setFailed(true));
   }, []);
 
   const search = (e) => {
@@ -76,7 +80,12 @@ export const Home = () => {
         <Section title="Recent offers" sub="Listings with a special price" to="/search?offer=true" items={offers} />
         <Section title="Homes for rent" sub="Newest rentals" to="/search?type=rent" items={rent} />
         <Section title="Homes for sale" sub="Newest properties on sale" to="/search?type=sale" items={sale} />
-        {!offers.length && !rent.length && !sale.length && (
+        {failed && (
+          <p role="alert" className="card mt-12 p-8 text-center text-red-700">
+            Could not load listings. Check that the API is running and your Supabase keys are correct.
+          </p>
+        )}
+        {!failed && !offers.length && !rent.length && !sale.length && (
           <p className="card mt-12 p-8 text-center text-muted">No listings yet. <Link to="/create-listing" className="font-semibold text-brand">Post the first property</Link>.</p>
         )}
       </div>

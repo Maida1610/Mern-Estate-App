@@ -23,12 +23,13 @@ const findByEmail = (email) =>
   supabase.from("users").select("*").eq("email", String(email).toLowerCase()).maybeSingle();
 
 export const signup = async (req, res, next) => {
-  const { username, email, password } = req.body;
+  const { username, email, password, avatar } = req.body;
   if (!username || !email || !password) return next(errorHandler(400, "All fields are required"));
   const { error } = await supabase.from("users").insert({
     username: username.trim(),
     email: email.toLowerCase(),
     password: bcryptjs.hashSync(password, 10),
+    ...(avatar ? { avatar } : {}),
   });
   if (error) {
     if (error.code === "23505") return next(errorHandler(409, "Username or email is already taken"));

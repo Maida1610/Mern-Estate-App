@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { createClient } from "@supabase/supabase-js";
 
 // Uses the service_role key: it must stay on the server only (never in the client).

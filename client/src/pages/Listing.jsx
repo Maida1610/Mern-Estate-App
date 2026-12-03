@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation } from "react-router-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import { useSelector } from "react-redux";
@@ -14,7 +14,13 @@ export const Listing = () => {
   const [error, setError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [contact, setContact] = useState(false);
+  const [booking, setBooking] = useState(null); // my active booking of this property
+  const [booking_open, setBookingOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [bookError, setBookError] = useState("");
+  const [busy, setBusy] = useState(false);
   const { listingId } = useParams();
+  const location = useLocation();
   const { currentUser } = useSelector((state) => state.user);
   const API = import.meta.env.VITE_API_URL;
 
@@ -29,11 +35,39 @@ export const Listing = () => {
     })();
   }, [listingId]);
 
+  useEffect(() => {
+    if (!currentUser) return setBooking(null);
+    fetch(`${API}/api/booking/mine`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((rows) => Array.isArray(rows) && setBooking(rows.find((b) => b.listingId === listingId) || null))
+      .catch(console.log);
+  }, [listingId, currentUser]);
+
+  const book = async () => {
+    setBusy(true); setBookError("");
+    const res = await fetch(`${API}/api/booking/create`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
+      body: JSON.stringify({ listingId, message }),
+    });
+    const data = await res.json();
+    setBusy(false);
+    if (!res.ok || data.success === false) return setBookError(data.message || "Could not book this property");
+    setBooking(data); setBookingOpen(false);
+  };
+
+  const cancel = async () => {
+    if (!confirm("Cancel your booking?")) return;
+    const res = await fetch(`${API}/api/booking/${booking._id}`, { method: "DELETE", credentials: "include" });
+    if (res.ok) setBooking(null);
+  };
+
   if (loading) return <p className="p-16 text-center text-muted">Loading...</p>;
   if (error) return <p className="p-16 text-center">Listing not found. <Link to="/search" className="font-semibold text-brand">Browse listings</Link></p>;
   if (!listing) return null;
 
   const isOwner = currentUser && listing.userRef === currentUser._id;
+  const closed = listing.status === "sold";
+  const closedLabel = listing.type === "rent" ? "Rented" : "Sold";
   const facts = [
     [FaBed, `${listing.bedrooms} ${listing.bedrooms > 1 ? "beds" : "bed"}`],
     [FaBath, `${listing.bathrooms} ${listing.bathrooms > 1 ? "baths" : "bath"}`],
@@ -41,6 +75,35 @@ export const Listing = () => {
     [FaChair, listing.furnished ? "Furnished" : "Unfurnished"],
   ];
   const share = () => { navigator.clipboard.writeText(window.location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); };
+
+  const action = () => {
+    if (isOwner) return <Link to={`/update-listing/${listing._id}`} className="btn-ghost w-full">Edit this listing</Link>;
+    if (closed) return <p className="rounded-md bg-paper p-3 text-center text-sm font-semibold text-muted">This property is {closedLabel.toLowerCase()}</p>;
+    if (!currentUser)
+      return (
+        <div className="space-y-2">
+          <Link to="/sign-in" state={{ from: location.pathname }} className="btn-primary w-full">Sign in to book</Link>
+          <p className="text-center text-xs text-muted">You can browse freely. An account is needed to book.</p>
+        </div>
+      );
+    if (booking)
+      return (
+        <div className="space-y-3">
+          <p className="rounded-md bg-brand-soft p-3 text-center text-sm font-semibold text-brand">You booked this property ✓</p>
+          <button onClick={cancel} className="btn-danger w-full">Cancel booking</button>
+        </div>
+      );
+    if (booking_open)
+      return (
+        <div className="space-y-3">
+          <textarea rows="3" className="input" placeholder="Message for the owner (optional)" value={message} onChange={(e) => setMessage(e.target.value)} />
+          {bookError && <p role="alert" className="text-sm text-red-700">{bookError}</p>}
+          <button onClick={book} disabled={busy} className="btn-primary w-full">{busy ? "Booking..." : "Confirm booking"}</button>
+          <button onClick={() => setBookingOpen(false)} className="btn-ghost w-full">Back</button>
+        </div>
+      );
+    return <button onClick={() => setBookingOpen(true)} className="btn-primary w-full">Book this property</button>;
+  };
 
   return (
     <main className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[1fr_340px]">
@@ -69,14 +132,11 @@ export const Listing = () => {
           <p className="text-3xl font-extrabold">{pkr(shownPrice(listing))}{listing.type === "rent" && <span className="text-sm font-normal text-muted"> / month</span>}</p>
           {listing.offer && <p className="mt-1 text-sm text-muted"><span className="line-through">{pkr(listing.regularPrice)}</span> <span className="font-semibold text-brand">Save {pkr(listing.regularPrice - listing.discountPrice)}</span></p>}
         </div>
-        <span className="inline-block rounded bg-brand-soft px-3 py-1 text-xs font-bold text-brand">{listing.type === "rent" ? "For rent" : "For sale"}</span>
-        {isOwner ? (
-          <Link to={`/update-listing/${listing._id}`} className="btn-ghost w-full">Edit this listing</Link>
-        ) : currentUser ? (
-          contact ? <Contact listing={listing} /> : <button onClick={() => setContact(true)} className="btn-primary w-full">Contact owner</button>
-        ) : (
-          <Link to="/sign-in" className="btn-primary w-full">Sign in to contact owner</Link>
-        )}
+        <span className={`inline-block rounded px-3 py-1 text-xs font-bold ${closed ? "bg-red-50 text-red-700" : "bg-brand-soft text-brand"}`}>
+          {closed ? closedLabel : listing.type === "rent" ? "For rent" : "For sale"}
+        </span>
+        {action()}
+        {currentUser && !isOwner && !closed && (contact ? <Contact listing={listing} /> : <button onClick={() => setContact(true)} className="btn-ghost w-full">Email the owner</button>)}
       </aside>
     </main>
   );

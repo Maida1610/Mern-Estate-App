@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { signInStart, signInSuccess, signInFailure } from "../redux/user/userSlice.js";
 import OAuth from "../components/OAuth.jsx";
@@ -9,6 +9,7 @@ export const SignIn = () => {
   const [formData, setFormData] = useState({});
   const { loading, error } = useSelector((state) => state.user);
   const navigate = useNavigate();
+  const from = useLocation().state?.from || "/";
   const dispatch = useDispatch();
   const API = import.meta.env.VITE_API_URL;
   const handleChange = (e) => setFormData({ ...formData, [e.target.id]: e.target.value });
@@ -26,7 +27,7 @@ export const SignIn = () => {
       const data = await res.json();
       if (data.success === false) return dispatch(signInFailure(data.message));
       dispatch(signInSuccess(data));
-      navigate("/");
+      navigate(from, { replace: true });
     } catch (err) {
       dispatch(signInFailure(err.message));
     }

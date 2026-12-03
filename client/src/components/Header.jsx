@@ -2,6 +2,7 @@ import { FaSearch } from "react-icons/fa";
 import { Link, NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useEffect, useState } from "react";
+import Avatar from "./Avatar";
 
 const link = ({ isActive }) =>
   `hidden text-sm font-medium sm:inline ${isActive ? "text-brand" : "text-muted hover:text-ink"}`;
@@ -47,7 +48,7 @@ export default function Header() {
           <Link to="/create-listing" className="btn-accent hidden sm:inline-flex">Post property</Link>
           <Link to="/profile">
             {currentUser ? (
-              <img className="h-9 w-9 rounded-full border border-line object-cover" src={currentUser.avatar} alt="Your profile" />
+              <Avatar user={currentUser} className="h-9 w-9" />
             ) : (
               <span className="btn-ghost">Sign in</span>
             )}

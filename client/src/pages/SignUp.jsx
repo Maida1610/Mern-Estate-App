@@ -2,9 +2,12 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import OAuth from "../components/OAuth";
 import AuthCard from "../components/AuthCard.jsx";
+import Avatar from "../components/Avatar";
+import { uploadImage } from "../utils/upload";
 
 export const SignUp = () => {
   const [formData, setFormData] = useState({});
+  const [photo, setPhoto] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -15,15 +18,16 @@ export const SignUp = () => {
     e.preventDefault();
     try {
       setLoading(true);
+      setError(null);
+      const avatar = photo ? await uploadImage(photo) : undefined; // no photo = the fixed default picture is used
       const res = await fetch(`${API}/api/auth/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, avatar }),
       });
       const data = await res.json();
       setLoading(false);
       if (data.success === false) return setError(data.message);
-      setError(null);
       navigate("/sign-in");
     } catch (err) {
       setLoading(false);
@@ -32,8 +36,15 @@ export const SignUp = () => {
   };
 
   return (
-    <AuthCard title="Create your account" subtitle="It takes a minute. No fees to list a property.">
+    <AuthCard title="Create your account" subtitle="Browse for free. An account lets you book properties and post your own.">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar src={photo ? URL.createObjectURL(photo) : undefined} className="h-16 w-16" />
+          <div>
+            <label className="label" htmlFor="photo">Profile photo (optional)</label>
+            <input id="photo" type="file" accept="image/*" className="text-xs" onChange={(e) => setPhoto(e.target.files[0] || null)} />
+          </div>
+        </div>
         <div><label className="label" htmlFor="username">Username</label><input type="text" id="username" required className="input" onChange={handleChange} /></div>
         <div><label className="label" htmlFor="email">Email</label><input type="email" id="email" required className="input" onChange={handleChange} /></div>
         <div><label className="label" htmlFor="password">Password</label><input type="password" id="password" required minLength={6} className="input" onChange={handleChange} /></div>
